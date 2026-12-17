@@ -1,4 +1,4 @@
-export default class ConnectionError extends Error {
+export class ConnectionError extends Error {
     private readonly statusCode: string;
 
     constructor(message: string, statusCode: string = "D016") {

@@ -1,76 +1,95 @@
-import Driver from "../Driver";
-import type { Config } from "../../types/config";
-import type { Query } from "../../types/query";
-import type { Model } from "../../model";
-import { DriverError, ConnectionError } from "../../exceptions";
-import { Pool } from 'pg';
-import PostgresQuery from "./PostgresQuery";
+import { Driver } from "../Driver";
+import { Config } from "../../types";
+import { Pool } from "pg"
+import { ConnectionError, DriverError, ProviderError } from "../../exceptions";
 
 export class PostgreSQLDriver extends Driver {
     private pool: Pool | undefined;
+    private connected: boolean;
 
-    constructor(config: Config) {
-        super(config);
-        this.pool = new Pool({
-            connectionString: this.config.url,
-            host: this.config.host ?? "localhost"
-        });
+    constructor(private config: Config) {
+        super();
+        this.config = config;
+        this.connected = false;
+        this.updatePool();
     }
 
     public async connect(): Promise<void> {
-        if (!this.config.url) {
-            throw new DriverError("The connection URL is missing or empty", "D024");
+        if (!this.pool) {
+            throw new DriverError("PostgreSQL connection pool has not been initialized", "D021");
         }
 
         try {
-            // Test connection
             await this.pool?.query("select 1");
+            this.connected = true;
         }
+
         catch (error) {
-            await this.pool?.end();
+            await this.pool.end();
 
-            const match = this.config.url.match(/^postgres(?:ql)?:\/\/[^\/]+\/([^?]+)/);
+            const code = (error as NodeJS.ErrnoException | undefined)?.code;
+            const message = error instanceof Error ? error.message : String(error);
 
-            if (match && match[1] && error && typeof error === "object" && "code" in error && error.code === "3D000") {
-                const dbName = match[1];
-
-                const adminUrl = this.config.url.replace(/\/([^/?]+)(\?.*)?$/, "/postgres$2");
-
-                const adminPool = new Pool({
-                    connectionString: adminUrl,
-                    host: this.config.host ?? "localhost"
-                });
-
-                try {
-                    await adminPool.query(`create database "${dbName}"`);
-                } finally {
-                    await adminPool.end();
-                }
-
-                this.pool = new Pool({
-                    connectionString: this.config.url,
-                    host: this.config.host ?? "localhost"
-                });
-
-                // Test connection again
-                await this.pool?.query("select 1");
-                return;
+            if (code === "ECONNREFUSED") {
+                throw new ConnectionError(`PostgreSQL connection refused: ${message}`, "D011");
             }
 
-            throw new ConnectionError(`Failed to connect to PostgreSQL: ${error instanceof Error ? error.message : String(error)}`);
+            if (code === "ETIMEDOUT" || message.includes("timeout exceeded")) {
+                throw new ConnectionError(`PostgreSQL connection timed out: ${message}`, "D010");
+            }
+
+            if (code === "28P01") {
+                throw new ConnectionError(`PostgreSQL authentication failed: ${message}`, "D016");
+            }
+
+            if (code === "3D000") {
+                throw new ConnectionError(`PostgreSQL database was not found: ${message}`, "D016");
+            }
+
+            if (code === "ENOTFOUND") {
+                throw new ConnectionError(`PostgreSQL hostname could not be resolved: ${message}`, "D016");
+            }
+
+            throw new ConnectionError(`Failed to connect to PostgreSQL: ${message}`, "D016");
         }
     }
 
     public async disconnect(): Promise<void> {
         await this.pool?.end();
         console.log("disconnected...");
+        this.connected = false;
     }
 
-    public async query(model: Model | null, query: Query): Promise<any> {
-        if (!this.pool) {
-            throw new ConnectionError("Not connected to database", "D015");
+    public isConnected(): boolean {
+        return this.connected;
+    }
+
+    private updatePool(): void {
+        const hasConnectionUrl = Boolean(this.config.url?.trim());
+
+        const hasRequiredConnectionFields = Boolean(
+            this.config.database?.trim() && this.config.user?.trim()
+        );
+
+        if (!hasConnectionUrl && !hasRequiredConnectionFields) {
+            throw new ProviderError("PostgreSQL connection configuration is incomplete. Provide a connection URL or both database and user.", "D004");
         }
 
-        return await new PostgresQuery(query, this.pool, model).run();
+        if (hasConnectionUrl) {
+            this.pool = new Pool({
+                connectionString: this.config.url,
+                host: this.config.host ?? "localhost"
+            });
+        }
+
+        else {
+            this.pool = new Pool({
+                host: this.config.host ?? "localhost",
+                port: this.config.port,
+                database: this.config.database,
+                user: this.config.user,
+                password: this.config.password,
+            });
+        }
     }
 }

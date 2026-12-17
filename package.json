@@ -16,7 +16,7 @@
   "main": "index.js",
   "scripts": {
     "test": "jest",
-    "test:manual": "tsx tests/manual/upsert.test.ts",
+    "test:manual": "tsx tests/manual/postgresql-connection.test.ts",
     "deploy": "vercel --prod --cwd Docs",
     "build": "tsc"
   },
@@ -44,7 +44,6 @@
     "mongodb": "^7.0.0",
     "mysql2": "^3.0.0",
     "nano": "^11.0.0",
-    "pg": "^8.0.0",
     "sqlite3": "^6.0.0"
   },
   "peerDependenciesMeta": {
@@ -77,11 +76,11 @@
     "typescript": "5.9.3"
   },
   "dependencies": {
-    "mariadb": "3.5.3",
-    "mongodb": "7.5.0",
-    "mysql2": "3.23.2",
-    "nano": "11.0.6",
+    "mariadb": "^3.0.0",
+    "mongodb": "^7.0.0",
+    "mysql2": "^3.0.0",
+    "nano": "^11.0.0",
     "pg": "8.22.0",
-    "sqlite3": "6.0.1"
+    "sqlite3": "^6.0.0"
   }
 }

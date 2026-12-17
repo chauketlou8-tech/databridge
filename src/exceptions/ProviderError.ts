@@ -1,4 +1,4 @@
-export default class ProviderError extends Error {
+export class ProviderError extends Error {
     private readonly statusCode: string;
 
     constructor(message: string, statusCode: string = "D006") {

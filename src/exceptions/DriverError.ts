@@ -1,4 +1,4 @@
-export default class DriverError extends Error {
+export class DriverError extends Error {
     private readonly statusCode: string;
 
     constructor(message: string, statusCode: string = "D025") {
