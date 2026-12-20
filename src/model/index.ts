@@ -1,1 +1,2 @@
-export { Model } from "./Model"
+export { Model } from "./Model";
+export { ModelFactory } from "./ModelFactory";

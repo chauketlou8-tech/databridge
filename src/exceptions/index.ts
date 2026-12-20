@@ -1,3 +1,5 @@
 export { ProviderError } from "./ProviderError"
 export { DriverError } from "./DriverError"
 export { ConnectionError } from "./ConnectionError"
+export { SchemaError } from "./SchemaError"
+export { ModelError } from "./ModelError"

@@ -6,7 +6,7 @@ jest.mock("pg", () => ({
 }));
 
 import { Pool } from "pg";
-import { Databridge } from "../src";
+import { DataBridge } from "../src";
 
 describe("PostgreSQL connection lifecycle", () => {
     beforeEach(() => {
@@ -14,7 +14,7 @@ describe("PostgreSQL connection lifecycle", () => {
     });
 
     it("connects successfully and closes the pool", async () => {
-        const database = await Databridge.connect({
+        const database = await DataBridge.connect({
             provider: "postgres",
             url: "postgres://localhost:5432/test_db",
         });

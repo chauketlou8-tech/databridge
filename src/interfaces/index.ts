@@ -1,2 +1,2 @@
-export { Database as DB } from "./Database";
-export { Driver as DRV } from "./Driver";
+export { Database } from "./Database";
+export { Driver } from "./Driver";

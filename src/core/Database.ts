@@ -1,5 +1,5 @@
-import type { DB } from "../interfaces"
-import { Model } from "../model";
+import type { Database as DB } from "../interfaces"
+import { Model, ModelFactory } from "../model";
 import { Schema } from "../schema";
 import { Driver } from "../drivers";
 import { ConnectionError } from "../exceptions";
@@ -14,8 +14,8 @@ export class Database implements DB {
         }
     }
 
-    model(name: string, Schema: Schema): Promise<Model> {
-        throw new Error("Method not implemented.");
+    public async model(name: string, schema: Schema): Promise<Model> {
+        return ModelFactory.createModel(name, schema, this.driver);
     }
 
     public async close(): Promise<void> {

@@ -8,7 +8,8 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/chauketlou8-tech/databridge.git"
+    "url": "git+https://github.com/chauketlou8-tech/databridge.git",
+    "remote": "https://github.com/chauketlou8-tech/databridge/pull/new/restart"
   },
   "license": "MIT",
   "author": "Tlou E Chauke <chauketlou8@gmail.com>",
@@ -16,7 +17,7 @@
   "main": "index.js",
   "scripts": {
     "test": "jest",
-    "test:manual": "tsx tests/manual/postgresql-connection.test.ts",
+    "test:manual": "tsx tests/manual/model.test.ts",
     "deploy": "vercel --prod --cwd Docs",
     "build": "tsc"
   },

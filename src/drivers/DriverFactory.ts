@@ -26,7 +26,8 @@ export class DriverFactory {
         return driver;
     }
 
-    private static isProviderSupported(provider: string): boolean {
+    private static isProviderSupported(provider: string | undefined): boolean {
+        if (!provider) return false;
         const supportedProviders = ["postgres", "mysql", "mariadb", "mongodb", "sqlite", "couchdb"];
         return supportedProviders.includes(provider);
     }

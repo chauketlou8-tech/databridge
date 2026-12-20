@@ -1,0 +1,27 @@
+export enum Types {
+    STRING = "STRING",
+    NUMBER = "NUMBER",
+    BOOLEAN = "BOOLEAN",
+    DATE = "DATE",
+    OBJECT = "OBJECT",
+    ARRAY = "ARRAY",
+    BUFFER = "BUFFER",
+    UUID = "UUID",
+    DECIMAL = "DECIMAL",
+    ENUM = "ENUM",
+    JSON = "JSON",
+    TEXT = "TEXT",
+
+    string = "STRING",
+    number = "NUMBER",
+    boolean = "BOOLEAN",
+    date = "DATE",
+    object = "OBJECT",
+    array = "ARRAY",
+    buffer = "BUFFER",
+    uuid = "UUID",
+    decimal = "DECIMAL",
+    enum = "ENUM",
+    json = "JSON",
+    text = "TEXT"
+}
