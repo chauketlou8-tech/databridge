@@ -1,401 +1,62 @@
 # DataBridge Architecture
 
-DataBridge follows a modular, driver-based architecture that separates concerns and provides a consistent API across multiple databases. This document explains the flow of data through the system.
+This document describes the restart implementation as it exists today. PostgreSQL is the only implemented provider. Model creation is supported; CRUD operations are planned for Phase 4.
 
-## Overview
-
-The architecture consists of three main layers:
-
-1. **API Layer** - The public interface that developers interact with
-2. **Core Layer** - The internal logic that handles models, schemas, and queries
-3. **Driver Layer** - Database-specific implementations that translate generic operations to native database commands
-
----
-
-## UML Class Diagram
-
-```
-+---------------------------+          +---------------------------+
-|      DataBridge           |          |        Schema             |
-+---------------------------+          +---------------------------+
-| - config: Config          |          | - fields: Field[]         |
-| - driver: Driver          |          | - validators: Validator[] |
-+---------------------------+          +---------------------------+
-| + connect(config):        |          | + validate(data): boolean |
-|   Promise<Database>       |          | + parse(data): object     |
-| + model(name, schema):    |          +---------------------------+
-|   Model                   |                     |
-+---------------------------+                     |
-            |                                     |
-            | 1                                   |
-            v                                     |
-+---------------------------+                     |
-|        Database           |                     |
-+---------------------------+                     |
-| - driver: Driver          |                     |
-| - models: Map<string,     |                     |
-|   Model>                  |                     |
-+---------------------------+                     |
-| + model(name, schema):    |                     |
-|   Model                   |                     |
-| + getDriver(): Driver     |                     |
-+---------------------------+                     |
-            |                                     |
-            | 1                                   |
-            v                                     |
-+---------------------------+                     |
-|         Model             |<--------------------+
-+---------------------------+                     |
-| - name: string            |                     |
-| - schema: Schema          |                     |
-| - driver: Driver          |                     |
-+---------------------------+                     |
-| + create(data): object    |                     |
-| + find(query): object[]   |                     |
-| + findOne(query): object  |                     |
-| + update(filter, data):   |                     |
-|   object                  |                     |
-| + delete(query): boolean  |                     |
-+---------------------------+                     |
-            |                                     |
-            |                                     |
-            v                                     |
-+---------------------------+                     |
-|        Driver             |                     |
-+---------------------------+                     |
-| + connect(config): void   |                     |
-| + disconnect(): void      |                     |
-| + query(sql): any         |                     |
-| + create(model, data):    |                     |
-|   any                     |                     |
-| + find(model, query):     |                     |
-|   any[]                   |                     |
-| + update(model, filter,   |                     |
-|   data): any              |                     |
-| + delete(model, query):   |                     |
-|   boolean                 |                     |
-+---------------------------+                     |
-            ^                                     |
-            |                                     |
-            |                                     |
-+-----------+-----------+-----------+-------------+
-|           |           |           |             |
-v           v           v           v             |
-+----------+ +----------+ +----------+ +----------+
-|PostgreSQL| |  MySQL   | | MongoDB  | | SQLite   |
-|  Driver  | |  Driver  | |  Driver  | |  Driver  |
-+----------+ +----------+ +----------+ +----------+
-```
-
----
-
-## Sequence Diagram: DataBridge.connect()
-
-```
-User          DataBridge        Config         DriverFactory       Driver          Database
- |                |                |                |                |               |
- |--connect(config)-->|            |                |                |               |
- |                |--validate()-> |                |                |               |
- |                |<--valid------|                |                |               |
- |                |--create()------------------->|                |               |
- |                |                |                |--new Driver->|               |
- |                |                |                |<--Driver-----|               |
- |                |                |                |--connect()---------------->|
- |                |                |                |                |--connect()-->|
- |                |                |                |                |<--connected-|
- |                |                |                |<--connected---|               |
- |                |<--Database----|                |                |               |
- |<--db----------|                |                |                |               |
-```
-
----
-
-## Sequence Diagram: Model Operations
-
-```
-User          Model          QueryBuilder          Driver          Database
- |              |                |                    |               |
- |--create(data)->|              |                    |               |
- |              |--buildInsert()->|                    |               |
- |              |<--query--------|                    |               |
- |              |--execute(query)------------------->|               |
- |              |                |                    |--execute()-->|
- |              |                |                    |<--result-----|
- |              |<--result-------|                    |               |
- |<--object-----|                |                    |               |
-```
-
----
-
-## Class Relationships
-
-```
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                              DataBridge                                     │
-│  ┌───────────────────────────────────────────────────────────────────────┐  │
-│  │  + connect(config: Config): Promise<Database>                       │  │
-│  │  + model(name: string, schema: Schema): Model                      │  │
-│  └───────────────────────────────────────────────────────────────────────┘  │
-│                                    │                                        │
-│                                    ▼                                        │
-│  ┌───────────────────────────────────────────────────────────────────────┐  │
-│  │                             Database                                   │  │
-│  │  ┌─────────────────────────────────────────────────────────────────┐  │  │
-│  │  │  - driver: Driver                                               │  │  │
-│  │  │  - models: Map<string, Model>                                   │  │  │
-│  │  │  + model(name: string, schema: Schema): Model                  │  │  │
-│  │  └─────────────────────────────────────────────────────────────────┘  │  │
-│  └───────────────────────────────────────────────────────────────────────┘  │
-│                                    │                                        │
-│                                    ▼                                        │
-│  ┌───────────────────────────────────────────────────────────────────────┐  │
-│  │                              Model                                     │  │
-│  │  ┌─────────────────────────────────────────────────────────────────┐  │  │
-│  │  │  - name: string                                                 │  │  │
-│  │  │  - schema: Schema                                               │  │  │
-│  │  │  - driver: Driver                                               │  │  │
-│  │  │  + create(data: any): Promise<any>                              │  │  │
-│  │  │  + find(query: any): Promise<any[]>                             │  │  │
-│  │  │  + findOne(query: any): Promise<any>                            │  │  │
-│  │  │  + update(filter: any, data: any): Promise<any>                │  │  │
-│  │  │  + delete(query: any): Promise<boolean>                         │  │  │
-│  │  └─────────────────────────────────────────────────────────────────┘  │  │
-│  └───────────────────────────────────────────────────────────────────────┘  │
-│                                    │                                        │
-│                                    ▼                                        │
-│  ┌───────────────────────────────────────────────────────────────────────┐  │
-│  │                              Driver                                   │  │
-│  │  ┌─────────────────────────────────────────────────────────────────┐  │  │
-│  │  │  + connect(config: Config): Promise<void>                       │  │  │
-│  │  │  + disconnect(): Promise<void>                                  │  │  │
-│  │  │  + query(sql: string): Promise<any>                            │  │  │
-│  │  │  + create(model: string, data: any): Promise<any>              │  │  │
-│  │  │  + find(model: string, query: any): Promise<any[]>             │  │  │
-│  │  │  + update(model: string, filter: any, data: any): Promise<any> │  │  │
-│  │  │  + delete(model: string, query: any): Promise<boolean>         │  │  │
-│  │  └─────────────────────────────────────────────────────────────────┘  │  │
-│  └───────────────────────────────────────────────────────────────────────┘  │
-│                                    │                                        │
-│                                    ▼                                        │
-│  ┌───────────────┐  ┌───────────────┐  ┌───────────────┐  ┌──────────────┐ │
-│  │  PostgreSQL   │  │     MySQL     │  │    MongoDB    │  │    SQLite    │ │
-│  │    Driver     │  │    Driver     │  │    Driver     │  │    Driver    │ │
-│  └───────────────┘  └───────────────┘  └───────────────┘  └──────────────┘ │
-└─────────────────────────────────────────────────────────────────────────────┘
-```
-
----
-
-## Application Flow
-
-```
-Application
-│
-│  import { DataBridge, Schema } from "databridge";
-│
-▼
-src/index.ts
-│
-│  Exports the public API
-│
-├──────────────► src/core/DataBridge.ts
-│
-└──────────────► src/schema/Schema.ts
-                      │
-                      ▼
-              Schema object created
-                      │
-                      │ (stored for later)
-                      ▼
-```
-
-When a developer imports DataBridge, they get access to the main `DataBridge` class and the `Schema` builder. The `DataBridge` class handles database connections and model management, while `Schema` defines data structures.
-
----
-
-## DataBridge.connect()
-
-```
-src/core/DataBridge.ts
-        │
-        ▼
-src/config/
-        │
-        ▼
-Validate connection options
-        │
-        ▼
-src/drivers/DriverFactory.ts
-        │
-        ▼
-Select provider
-        │
-        ├────────► PostgreSQL
-        │
-        ├────────► MySQL
-        │
-        ├────────► MongoDB
-        │
-        └────────► SQLite
-        │
-        ▼
-src/drivers/postgres/PostgreSQLDriver.ts
-        │
-        ▼
-src/core/Connection.ts
-        │
-        ▼
-Open database connection
-        │
-        ▼
-src/core/Database.ts
-        │
-        ▼
-return db
-```
-
-When `DataBridge.connect()` is called, the connection options are validated, the appropriate driver is selected based on the provider, and a database connection is established. The driver handles all provider-specific connection logic, while the `Connection` class manages the connection lifecycle.
-
----
-
-## db.model()
-
-```
-Database.ts
-        │
-        ▼
-src/model/ModelFactory.ts
-        │
-        ▼
-src/model/Model.ts
-        │
-        ├────────► receives Schema object
-        │
-        └────────► binds driver
-        │
-        ▼
-return User model
-```
-
-The `model()` method creates a new model instance. The `ModelFactory` handles the instantiation, and the `Model` class is responsible for all data operations on that model. Each model is bound to a specific driver, which it uses for database operations.
-
----
-
-## User.create()
-
-```
-Model.ts
-        │
-        ▼
-src/query/
-        │
-        ▼
-Build INSERT query
-        │
-        ▼
-Driver (PostgreSQLDriver)
-        │
-        ▼
-Convert generic query
-        │
-        ▼
-PostgreSQL SQL
-        │
-        ▼
-Database
-        │
-        ▼
-Result
-        │
-        ▼
-Return created object
-```
-
-When `create()` is called on a model, the `Model` class constructs a generic query using the query builder. This query is passed to the driver, which translates it into native SQL (or database-specific syntax). The database executes the query, and the result is returned as a JavaScript object.
-
----
-
-## User.find()
-
-```
-Model.ts
-        │
-        ▼
-src/query/
-        │
-        ▼
-Build SELECT query
-        │
-        ▼
-Driver (PostgreSQLDriver)
-        │
-        ▼
-Convert generic query
-        │
-        ▼
-SELECT * FROM users;
-        │
-        ▼
-Database
-        │
-        ▼
-Rows
-        │
-        ▼
-Driver converts rows
-        │
-        ▼
-Model returns JavaScript objects
-        │
-        ▼
-users
-```
-
-The `find()` method follows the same flow as `create()`, but builds a SELECT query instead. The driver handles the translation to database-specific syntax, executes the query, and converts the result rows back into JavaScript objects.
-
----
-
-## Key Components
-
-### Core Components
+## Main components
 
 | Component | Responsibility |
-|-----------|---------------|
-| DataBridge | Main entry point, manages connections and drivers |
-| Database | Represents a database connection, provides model creation |
-| Connection | Manages the connection lifecycle |
-| Model | Represents a collection/table, handles CRUD operations |
-| Schema | Defines data structure and validation rules |
+| --- | --- |
+| `DataBridge` | Creates a driver, connects it, and returns a `Database`. |
+| `Database` | Holds the connected driver, creates models, and closes the connection. |
+| `Schema` | Builds and exposes the fields declared by the caller. |
+| `Field` | Normalizes a field type and validates/stores its options. |
+| `Model` | Holds a model name, schema, and driver; requests backing-table creation. |
+| `ModelFactory` | Constructs a model and awaits its table creation before returning it. |
+| `Driver` | Defines `connect()`, `disconnect()`, `isConnected()`, and `query()`. |
+| `BaseQuery` | Validates a generic query and exposes its model, schema, and driver to provider queries. |
+| `PostgreSQLDriver` | Manages the `pg` pool and awaits PostgreSQL query execution. |
+| `PostgreSQLQuery` | Checks for an existing table, maps schema fields to PostgreSQL SQL, and executes `CREATE TABLE`. |
 
-### Driver Components
+## Connection flow
 
-| Component | Responsibility |
-|-----------|---------------|
-| DriverFactory | Selects and instantiates the correct driver |
-| PostgreSQLDriver | PostgreSQL-specific implementation |
-| MySQLDriver | MySQL-specific implementation |
-| MongoDBDriver | MongoDB-specific implementation |
-| SQLiteDriver | SQLite-specific implementation |
+```text
+DataBridge.connect(config)
+  -> DriverFactory creates PostgreSQLDriver
+  -> PostgreSQLDriver.connect() checks the pool
+  -> DataBridge returns Database(driver)
+```
 
-### Query Components
+`Database` requires a connected driver. Other provider names may appear in configuration types, but no other provider driver is implemented in the restart.
 
-| Component | Responsibility |
-|-----------|---------------|
-| QueryBuilder | Builds generic queries using a fluent interface |
-| Filter | Handles filtering and conditions |
-| Operators | Provides comparison and logical operators |
+## Model and table creation flow
 
----
+```text
+Database.model(name, schema)
+  -> ModelFactory.createModel(name, schema, driver)
+  -> construct and validate Model
+  -> Model.createModel() calls driver.query({ operation: "createModel", model })
+  -> PostgreSQLDriver.query() constructs PostgreSQLQuery and awaits run()
+  -> PostgreSQLQuery checks information_schema.tables
+  -> PostgreSQLQuery maps fields and executes CREATE TABLE
+  -> return Model
+```
 
-## Data Flow Summary
+If a table with the model name already exists, model creation rejects with a schema error. The model name and field names are quoted in generated SQL; model names are also validated as simple SQL identifiers.
 
-1. **Application** imports DataBridge and creates a Schema
-2. **DataBridge.connect()** validates options, selects driver, establishes connection
-3. **db.model()** creates a Model bound to the driver and Schema
-4. **Model operations** (create, find, update, delete) build generic queries
-5. **Driver** translates generic queries to native database commands
-6. **Database** executes the commands
-7. **Driver** converts results back to JavaScript objects
-8. **Model** returns the results to the application
+## Schema to PostgreSQL mapping
 
-This architecture ensures consistency across all supported databases while keeping each implementation isolated and maintainable.
+`Schema` creates one `Field` per declared property. The field type can be declared with a JavaScript constructor, a type-name string, a `Types` value, or an options object containing `type` and field options.
+
+The PostgreSQL driver maps the supported `DataType` values to PostgreSQL types. For options objects, table creation emits supported `NOT NULL`, `UNIQUE`, numeric/length/array checks, enum checks, defaults, and precision/scale declarations. The lowercase option keys `minlength` and `maxlength` are used for length bounds.
+
+`trim`, `lowercase`, and `uppercase` are stored as field metadata. They do not transform values because model writes are not implemented yet.
+
+## Query contract
+
+The generic query currently carries an operation name and a `Model`. The driver query method returns `Promise<void>`; for the current `createModel` operation, it resolves after the SQL command finishes and rejects on failure. CRUD result types and query shapes will be defined with Phase 4 operations.
+
+## Current boundary
+
+- Implemented: PostgreSQL connection lifecycle, schema/field construction, and PostgreSQL-backed table creation.
+- Not implemented: model insert/select/update/delete operations, data transformation on writes, migrations, transactions, and other database providers.
+- Phase 4 scope: define and implement PostgreSQL CRUD methods with parameterized SQL and mocked tests.

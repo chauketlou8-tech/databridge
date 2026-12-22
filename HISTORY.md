@@ -14,4 +14,12 @@
 - Added `Model` and `ModelFactory`; `Database.model(name, schema)` now returns a model holding the name, schema, and connected driver.
 - Added model, schema, and driver errors for missing model constructor arguments.
 - Added Jest coverage for schema construction and model construction/error cases.
-- Set Phase 3 to PostgreSQL-backed model creation through a driver query contract.
+
+## 2026-12-22
+
+### Phase 3: PostgreSQL Model Creation
+- Added `query(query): Promise<void>` to the driver contract and implemented PostgreSQL query execution.
+- Made `Database.model()` await model creation and PostgreSQL table creation.
+- Added PostgreSQL type mappings and schema-driven column constraints, precision/scale, and defaults.
+- Added mocked PostgreSQL tests for model creation, generated SQL, existing tables, and query failures.
+- Set Phase 4 to PostgreSQL CRUD operations on `Model`.

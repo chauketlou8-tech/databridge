@@ -65,7 +65,6 @@ export class PostgreSQLQuery extends BaseQuery {
         }
 
         const createTableSQL = `create table if not exists "${this.modelName.replace(/"/g, '""')}" (${columns})`;
-        console.log(createTableSQL)
         await this.connection.query(createTableSQL);
     }
 
