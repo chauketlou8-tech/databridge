@@ -1,3 +1,4 @@
 export { DriverFactory } from "./DriverFactory";
 export { Driver } from "./Driver";
-export { PostgreSQLDriver } from "./postgresql";
+export { BaseQuery } from "./BaseQuery";
+export { PostgreSQLDriver, PostgreSQLQuery } from "./postgresql";

@@ -6,6 +6,7 @@ describe("Database model creation", () => {
         connect: jest.fn().mockResolvedValue(undefined),
         disconnect: jest.fn().mockResolvedValue(undefined),
         isConnected: jest.fn().mockReturnValue(true),
+        query: jest.fn().mockResolvedValue(undefined),
     });
 
     it("creates a model with the supplied name, schema, and driver", async () => {
@@ -37,7 +38,7 @@ describe("Database model creation", () => {
 
         await expect(database.model("User", undefined as unknown as Schema)).rejects.toMatchObject({
             name: "SchemaError",
-            message: "A schema is required to create a model",
+            message: "Schema is missing or is of wrong type",
             statusCode: "D045",
         });
     });

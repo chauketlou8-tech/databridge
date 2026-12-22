@@ -8,3 +8,4 @@ node_modules/
 databridge-studio
 test-output.bridge
 tests/manual
+AGENTS.md

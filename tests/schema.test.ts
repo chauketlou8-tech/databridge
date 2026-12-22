@@ -7,8 +7,8 @@ describe("Schema construction", () => {
             status: {
                 type: String,
                 enum: ["active", "inactive"],
-                minLength: 6,
-                maxLength: 8,
+                minlength: 6,
+                maxlength: 8,
                 trim: true,
                 unique: true,
                 nullable: true,

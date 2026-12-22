@@ -1,7 +1,8 @@
 import { Driver } from "../Driver";
-import { Config } from "../../types";
+import { Config, Query } from "../../types";
 import { Pool } from "pg"
 import { ConnectionError, DriverError, ProviderError } from "../../exceptions";
+import { PostgreSQLQuery } from "./PostgreSQLQuery";
 
 export class PostgreSQLDriver extends Driver {
     private pool: Pool | undefined;
@@ -61,7 +62,20 @@ export class PostgreSQLDriver extends Driver {
     }
 
     public isConnected(): boolean {
+        if (!this.pool) {
+            return false;
+        }
+
         return this.connected;
+    }
+
+    public async query(query: Query): Promise<void> {
+        if (!this.connected) {
+            throw new ConnectionError("PostgreSQL is not connected", "D015");
+        }
+
+        const postQuery = new PostgreSQLQuery(query);
+        return await postQuery.run();
     }
 
     private updatePool(): void {
@@ -91,5 +105,12 @@ export class PostgreSQLDriver extends Driver {
                 password: this.config.password,
             });
         }
+    }
+
+    public getPool(): Pool  {
+        if (!this.pool) {
+            this.pool = new Pool({});
+        }
+        return this.pool;
     }
 }

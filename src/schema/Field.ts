@@ -8,6 +8,8 @@ export class Field {
     private trim: boolean;
     private unique: boolean;
     private nullable: boolean;
+    private lowercase: boolean;
+    private uppercase: boolean;
 
     private min: number | undefined;
     private max: number | undefined;
@@ -18,12 +20,18 @@ export class Field {
     private minItems: number | undefined;
     private maxItems: number | undefined;
 
+    private precision: number | undefined;
+    private scale: number | undefined;
+
     private enum: unknown[];
     private default: unknown;
 
     private readonly type: DataType;
+    private readonly passedInType: unknown;
 
     constructor(private readonly field: string, type: unknown) {
+        this.passedInType = type;
+
         this.field = field;
         this.type = this.validateType(type);
 
@@ -31,6 +39,8 @@ export class Field {
         this.trim = false;
         this.unique = false;
         this.nullable = false;
+        this.lowercase = false;
+        this.uppercase = false;
 
         this.min = undefined;
         this.max = undefined;
@@ -40,6 +50,9 @@ export class Field {
 
         this.minItems = undefined;
         this.maxItems = undefined;
+
+        this.precision = undefined;
+        this.scale = undefined;
 
         this.default = undefined;
         this.enum = [];
@@ -105,9 +118,9 @@ export class Field {
                     )
                 }
 
-                if (this.type !== Types.TEXT && this.type !== Types.STRING && this.type !== Types.ENUM) {
+                if (this.type !== Types.TEXT && this.type !== Types.STRING && this.type !== Types.ENUM && this.type !== Types.VARCHAR && this.type !== Types.CHAR) {
                     throw new SchemaError(
-                        `The trim option for field "${this.field}" is only valid for STRING, TEXT, or ENUM fields; this field is type "${this.type}"`,
+                        `The trim option for field "${this.field}" is only valid for STRING, TEXT, ENUM, VARCHAR, or CHAR fields; this field is type "${this.type}"`,
                         "D040"
                     )
                 }
@@ -141,6 +154,72 @@ export class Field {
                 this.nullable = nullable;
             }
 
+            if (hasOption("lowercase")) {
+                const lowercase = definition.lowercase;
+
+                if (typeof lowercase !== "boolean") {
+                    throw new SchemaError(
+                        `The lowercase option for field "${this.field}" must be a boolean`,
+                        "D040"
+                    )
+                }
+
+                if (this.type !== Types.STRING && this.type !== Types.TEXT && this.type !== Types.VARCHAR && this.type !== Types.CHAR) {
+                    throw new SchemaError(
+                        `The lowercase option for field "${this.field}" is only valid for STRING, TEXT, VARCHAR, or CHAR fields; this field is type "${this.type}"`,
+                        "D040"
+                    )
+                }
+
+                if (lowercase) {
+                    if (hasOption("uppercase")) {
+                        const uppercase = Boolean(definition.uppercase as Boolean);
+
+                        if (uppercase) {
+                            throw new SchemaError(
+                                `The lowercase and uppercase options cannot both be true for field "${this.field}"`,
+                                "D040"
+                            )
+                        }
+                    }
+                }
+
+                this.lowercase = lowercase;
+            }
+
+            if (hasOption("uppercase")) {
+                const uppercase = definition.uppercase;
+
+                if (typeof uppercase !== "boolean") {
+                    throw new SchemaError(
+                        `The uppercase option for field "${this.field}" must be a boolean`,
+                        "D040"
+                    )
+                }
+
+                if (this.type !== Types.STRING && this.type !== Types.TEXT && this.type !== Types.VARCHAR && this.type !== Types.CHAR) {
+                    throw new SchemaError(
+                        `The uppercase option for field "${this.field}" is only valid for STRING, TEXT, VARCHAR, or CHAR fields; this field is type "${this.type}"`,
+                        "D040"
+                    )
+                }
+
+                if (uppercase) {
+                    if (hasOption("lowercase")) {
+                        const lowercase = Boolean(definition.lowercase as Boolean);
+
+                        if (lowercase) {
+                            throw new SchemaError(
+                                `The lowercase and uppercase options cannot both be true for field "${this.field}"`,
+                                "D040"
+                            )
+                        }
+                    }
+                }
+
+                this.uppercase = uppercase;
+            }
+
             let min: number | undefined;
             if (hasOption("min")) {
                 const minOption = definition.min;
@@ -152,9 +231,9 @@ export class Field {
                     );
                 }
 
-                if (this.type !== "NUMBER" && this.type !== "DECIMAL") {
+                if (this.type !== Types.NUMBER && this.type !== Types.DECIMAL && this.type !== Types.INT && this.type !== Types.BIGINT && this.type !== Types.SMALLINT && this.type !== Types.FLOAT && this.type !== Types.DOUBLE && this.type !== Types.MONEY && this.type !== Types.DATE && this.type !== Types.TIME && this.type !== Types.TIMESTAMP && this.type !== Types.INTERVAL) {
                     throw new SchemaError(
-                        `The min option for field "${this.field}" is only valid for NUMBER or DECIMAL fields; this field is type "${this.type}"`,
+                        `The min option for field "${this.field}" is only valid for numeric or date/time fields; this field is type "${this.type}"`,
                         "D040"
                     )
                 }
@@ -174,9 +253,9 @@ export class Field {
                     );
                 }
 
-                if (this.type !== "NUMBER" && this.type !== "DECIMAL") {
+                if (this.type !== Types.NUMBER && this.type !== Types.DECIMAL && this.type !== Types.INT && this.type !== Types.BIGINT && this.type !== Types.SMALLINT && this.type !== Types.FLOAT && this.type !== Types.DOUBLE && this.type !== Types.MONEY && this.type !== Types.DATE && this.type !== Types.TIME && this.type !== Types.TIMESTAMP && this.type !== Types.INTERVAL) {
                     throw new SchemaError(
-                        `The max option for field "${this.field}" is only valid for NUMBER or DECIMAL fields; this field is type "${this.type}"`,
+                        `The max option for field "${this.field}" is only valid for numeric or date/time fields; this field is type "${this.type}"`,
                         "D040"
                     )
                 }
@@ -193,8 +272,8 @@ export class Field {
             }
 
             let minLength: number | undefined;
-            if (hasOption("minLength")) {
-                const minLengthOption = definition.minLength;
+            if (hasOption("minlength")) {
+                const minLengthOption = definition.minlength;
 
                 if (typeof minLengthOption !== "number" || !Number.isInteger(minLengthOption) || minLengthOption < 0) {
                     throw new SchemaError(
@@ -203,9 +282,9 @@ export class Field {
                     )
                 }
 
-                if (this.type !== "STRING" && this.type !== "TEXT" && this.type !== "ENUM") {
+                if (this.type !== Types.STRING && this.type !== Types.TEXT && this.type !== Types.ENUM && this.type !== Types.VARCHAR && this.type !== Types.CHAR) {
                     throw new SchemaError(
-                        `The minLength option for field "${this.field}" is only valid for STRING, TEXT, or ENUM fields; this field is type "${this.type}"`,
+                        `The minLength option for field "${this.field}" is only valid for STRING, TEXT, ENUM, VARCHAR, or CHAR fields; this field is type "${this.type}"`,
                         "D040"
                     )
                 }
@@ -215,8 +294,8 @@ export class Field {
             }
 
             let maxLength: number | undefined;
-            if (hasOption("maxLength")) {
-                const maxLengthOption = definition.maxLength;
+            if (hasOption("maxlength")) {
+                const maxLengthOption = definition.maxlength;
 
                 if (typeof maxLengthOption !== "number" || !Number.isInteger(maxLengthOption) || maxLengthOption < 0) {
                     throw new SchemaError(
@@ -225,9 +304,9 @@ export class Field {
                     )
                 }
 
-                if (this.type !== "STRING" && this.type !== "TEXT" && this.type !== "ENUM") {
+                if (this.type !== Types.STRING && this.type !== Types.TEXT && this.type !== Types.ENUM && this.type !== Types.VARCHAR && this.type !== Types.CHAR) {
                     throw new SchemaError(
-                        `The maxLength option for field "${this.field}" is only valid for STRING, TEXT, or ENUM fields; this field is type "${this.type}"`,
+                        `The maxLength option for field "${this.field}" is only valid for STRING, TEXT, ENUM, VARCHAR, or CHAR fields; this field is type "${this.type}"`,
                         "D040"
                     )
                 }
@@ -254,7 +333,7 @@ export class Field {
                     )
                 }
 
-                if (this.type !== "ARRAY") {
+                if (this.type !== Types.ARRAY) {
                     throw new SchemaError(
                         `The minItems option for field "${this.field}" is only valid for ARRAY fields; this field is type "${this.type}"`,
                         "D040"
@@ -276,7 +355,7 @@ export class Field {
                     )
                 }
 
-                if (this.type !== "ARRAY") {
+                if (this.type !== Types.ARRAY) {
                     throw new SchemaError(
                         `The maxItems option for field "${this.field}" is only valid for ARRAY fields; this field is type "${this.type}"`,
                         "D040"
@@ -292,6 +371,65 @@ export class Field {
                         "D040"
                     );
                 }
+            }
+
+            if (hasOption("precision")) {
+                const precisionOption = definition.precision;
+
+                if (this.type !== Types.DECIMAL && this.type !== Types.TIME && this.type !== Types.TIMESTAMP && this.type !== Types.INTERVAL) {
+                    throw new SchemaError(
+                        `The precision option for field "${this.field}" is only valid for DECIMAL, TIME, TIMESTAMP, or INTERVAL fields; this field is type "${this.type}"`,
+                        "D040"
+                    )
+                }
+
+                if (this.type === Types.DECIMAL) {
+                    if (typeof precisionOption !== "number" || !Number.isFinite(precisionOption) || precisionOption < 1 || precisionOption > 1000) {
+                        throw new SchemaError(
+                            `The precision option for DECIMAL field "${this.field}" must be a number between 1 and 1000`,
+                            "D040"
+                        )
+                    }
+                }
+
+                else {
+                    if (typeof precisionOption !== "number" || !Number.isFinite(precisionOption) || precisionOption < 0 || precisionOption > 6) {
+                        throw new SchemaError(
+                            `The precision option for field "${this.field}" must be a number between 0 and 6`,
+                            "D040"
+                        )
+                    }
+                }
+
+                this.precision = precisionOption;
+            }
+
+            if (hasOption("scale")) {
+                const scaleOption = definition.scale;
+
+                if (this.type !== Types.DECIMAL) {
+                    throw new SchemaError(
+                        `The scale option for field "${this.field}" is only valid for DECIMAL fields; this field is type "${this.type}"`,
+                        "D040"
+                    )
+                }
+
+                if (typeof scaleOption !== "number" || !Number.isFinite(scaleOption) || scaleOption < -1000 || scaleOption > 1000) {
+                    throw new SchemaError(
+                        `The scale option for DECIMAL field "${this.field}" must be a number between -1000 and 1000`,
+                        "D040"
+                    )
+                }
+
+                if (!hasOption("precision")) {
+                    throw new SchemaError(
+                        `The scale option for DECIMAL field "${this.field}" requires a precision option`,
+                        "D040"
+                    )
+                }
+
+
+                this.scale = scaleOption;
             }
 
             let en: unknown[] | undefined;
@@ -312,6 +450,13 @@ export class Field {
                     )
                 }
 
+                if (this.type !== Types.STRING && this.type !== Types.NUMBER && this.type !== Types.BOOLEAN && this.type !== Types.DATE && this.type !== Types.TIME && this.type !== Types.TIMESTAMP && this.type !== Types.UUID && this.type !== Types.DECIMAL && this.type !== Types.TEXT && this.type !== Types.INT && this.type !== Types.ENUM && this.type !== Types.BIGINT && this.type !== Types.SMALLINT && this.type !== Types.FLOAT && this.type !== Types.DOUBLE && this.type !== Types.CHAR && this.type !== Types.VARCHAR && this.type !== Types.INTERVAL && this.type !== Types.MONEY && this.type !== Types.INET && this.type !== Types.CIDR && this.type !== Types.BIT) {
+                    throw new SchemaError(
+                        `The enum option for field "${this.field}" is not supported for type "${this.type}"`,
+                        "D040"
+                    )
+                }
+
 
                 if (enumOption.some(val => !matchesType(this.type, val))) {
                     throw new SchemaError(
@@ -325,15 +470,19 @@ export class Field {
             }
 
             if (hasOption("default")) {
-                const defaultValue = definition.default;
+                let defaultValue = definition.default;
 
                 if (!this.nullable) {
-                    if (defaultValue === null) {
+                    if (defaultValue === null || defaultValue === undefined) {
                         throw new SchemaError(
                             `The default value for field "${this.field}" cannot be null when nullable is false`,
                             "D040"
                         )
                     }
+                }
+
+                if (defaultValue === undefined) {
+                    defaultValue = null;
                 }
 
                 if (!matchesType(this.type, defaultValue) && defaultValue !== null && defaultValue !== undefined) {
@@ -401,7 +550,7 @@ export class Field {
                 this.default = this.copyValue(defaultValue);
             }
 
-            const allowedOptions = ["type", "required", "min", "max", "minLength", "maxLength", "minItems", "maxItems", "enum", "default", "trim", "unique", "nullable"];
+            const allowedOptions = ["type", "required", "min", "max", "minlength", "maxlength", "minItems", "maxItems", "enum", "default", "trim", "unique", "nullable", "precision", "scale", "lowercase", "uppercase"];
             const unknownOption = Object.keys(definition).find(key => !allowedOptions.includes(key));
 
             if (unknownOption) {
@@ -429,6 +578,14 @@ export class Field {
         return this.nullable;
     }
 
+    public getLowercase(): boolean {
+        return this.lowercase;
+    }
+
+    public getUppercase(): boolean {
+        return this.uppercase;
+    }
+
     public getMin(): number | undefined {
         return this.min;
     }
@@ -453,6 +610,14 @@ export class Field {
         return this.maxItems;
     }
 
+    public getScale(): number | undefined {
+        return this.scale;
+    }
+
+    public getPrecision(): number | undefined {
+        return this.precision;
+    }
+
     public getEnum(): unknown[] {
         return [...this.enum];
     }
@@ -467,6 +632,10 @@ export class Field {
 
     public getDefault(): unknown {
         return this.copyValue(this.default);
+    }
+
+    public _type(): unknown {
+        return typeof this.passedInType;
     }
 
     private copyValue(value: unknown): unknown {

@@ -4,7 +4,9 @@ import { Driver } from "../drivers";
 
 
 export class ModelFactory {
-    static createModel(name: string, schema: Schema, driver: Driver): Model {
-        return new Model(name, schema, driver);
+    static async createModel(name: string, schema: Schema, driver: Driver): Promise<Model> {
+        const model = new Model(name, schema, driver);
+        await model.createModel();
+        return model;
     }
 }

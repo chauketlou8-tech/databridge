@@ -3,14 +3,29 @@ export const valid_types = [
     "NUMBER",
     "BOOLEAN",
     "DATE",
+    "TIME",
+    "TIMESTAMP",
     "OBJECT",
     "ARRAY",
     "BUFFER",
     "UUID",
     "DECIMAL",
-    "ENUM",
+    "TEXT",
+    "INTEGER",
     "JSON",
-    "TEXT"
+    "ENUM",
+    "BIGINT",
+    "SMALLINT",
+    "FLOAT",
+    "DOUBLE",
+    "CHAR",
+    "VARCHAR",
+    "JSONB",
+    "INTERVAL",
+    "MONEY",
+    "INET",
+    "CIDR",
+    "BIT"
 ] as const;
 
 export type DataType = typeof valid_types[number];
