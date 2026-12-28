@@ -4,3 +4,4 @@ export * from "./enums";
 export * from "./exceptions";
 export * from "./model";
 export * from "./schema";
+export { matchesType } from "./utils";

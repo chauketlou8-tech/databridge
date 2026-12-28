@@ -76,8 +76,8 @@ const userSchema = new Schema({
 
 const User = await db.model("User", userSchema);
 
-console.log(User.getName());
-console.log(User.getSchema().getFields());
+console.log(User.getName()); //User
+console.log(User.getSchema().getFields()); // [ Field, Field, Field, Field, Field ]
 
 await db.close();
 ```

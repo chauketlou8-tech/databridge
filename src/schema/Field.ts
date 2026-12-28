@@ -2,6 +2,7 @@ import { matchesType, normaliseType } from "../utils";
 import { DataType } from "./Types";
 import { SchemaError } from "../exceptions";
 import { Types } from "../enums";
+import { Model } from "../model";
 
 export class Field {
     private required: boolean;
@@ -10,6 +11,9 @@ export class Field {
     private nullable: boolean;
     private lowercase: boolean;
     private uppercase: boolean;
+    private primaryKey: boolean;
+    private autoIncrement: boolean;
+    private index: boolean;
 
     private min: number | undefined;
     private max: number | undefined;
@@ -26,6 +30,8 @@ export class Field {
     private enum: unknown[];
     private default: unknown;
 
+    private references: { [p: string]: unknown } | undefined;
+
     private readonly type: DataType;
     private readonly passedInType: unknown;
 
@@ -41,6 +47,9 @@ export class Field {
         this.nullable = false;
         this.lowercase = false;
         this.uppercase = false;
+        this.primaryKey = false;
+        this.autoIncrement = false;
+        this.index = false;
 
         this.min = undefined;
         this.max = undefined;
@@ -56,6 +65,8 @@ export class Field {
 
         this.default = undefined;
         this.enum = [];
+
+        this.references = undefined;
 
         this.updateOptions(type);
     }
@@ -218,6 +229,59 @@ export class Field {
                 }
 
                 this.uppercase = uppercase;
+            }
+
+            if (hasOption("primaryKey")) {
+                const primaryKey = definition.primaryKey;
+
+                if (typeof primaryKey !== "boolean") {
+                    throw new SchemaError(
+                        `The primaryKey option for field "${this.field}" must be a boolean`,
+                        "D040"
+                    )
+                }
+
+                if (this.type === Types.JSON) {
+                    throw new SchemaError(
+                        `The primaryKey option for field "${this.field}" cannot be applied to type "${this.type}"`,
+                        "D040"
+                    )
+                }
+
+                this.primaryKey = primaryKey
+            }
+
+            if (hasOption("autoIncrement")) {
+                const autoIncrement = definition.autoIncrement;
+
+                if (typeof autoIncrement !== "boolean") {
+                    throw new SchemaError(
+                        `The autoIncrement option for field "${this.field}" must be a boolean`,
+                        "D040"
+                    )
+                }
+
+                if (this.type !== Types.INT && this.type !== Types.BIGINT && this.type !== Types.SMALLINT) {
+                    throw new SchemaError(
+                        `The autoIncrement option for field "${this.field}" is only valid for INT, BIGINT, or SMALLINT fields; this field is type "${this.type}"`,
+                        "D040"
+                    )
+                }
+
+                this.autoIncrement = autoIncrement;
+            }
+
+            if (hasOption("index")) {
+                const index = definition.index;
+
+                if (typeof index !== "boolean") {
+                    throw new SchemaError(
+                        `The index option for field "${this.field}" must be a boolean`,
+                        "D040"
+                    )
+                }
+
+                this.index = index;
             }
 
             let min: number | undefined;
@@ -469,6 +533,75 @@ export class Field {
                 this.enum = en;
             }
 
+            if (hasOption("references")) {
+                const rawReferences = definition.references;
+
+                if (rawReferences === null || typeof rawReferences !== "object" || Array.isArray(rawReferences)) {
+                    throw new SchemaError(
+                        `The references option for field "${this.field}" must be an object with model and field properties`,
+                        "D040"
+                    )
+                }
+
+                if (!Object.prototype.hasOwnProperty.call(rawReferences, "model")) {
+                    throw new SchemaError(
+                        `The references option for field "${this.field}" is missing the model property`,
+                        "D040"
+                    );
+                }
+
+                if (!Object.prototype.hasOwnProperty.call(rawReferences, "field")) {
+                    throw new SchemaError(
+                        `The references option for field "${this.field}" is missing the field property`,
+                        "D040"
+                    )
+                }
+
+                const referenceOption = rawReferences as Record<string, unknown>;
+
+                const model = referenceOption.model;
+                const field = referenceOption.field;
+
+                if (!model || !(model instanceof Model)) {
+                    throw new SchemaError(
+                        `The model property in the references option for field "${this.field}" must be a model`,
+                        "D040"
+                    )
+                }
+
+                if (typeof field !== "string" || field.length === 0) {
+                    throw new SchemaError(
+                        `The field property in the references option for field "${this.field}" must be a non-empty field name`,
+                        "D040"
+                    )
+                }
+
+                const storedField = model.getSchema().getField(field);
+
+                if (!storedField) {
+                    throw new SchemaError(
+                        `The references option for field "${this.field}" points to unknown field "${field}"`,
+                        "D040"
+                    )
+                }
+
+                if (!storedField.getPrimaryKey() && !storedField.getUnique()) {
+                    throw new SchemaError(
+                        `The referenced field "${field}" must be a primary key or unique field`,
+                        "D040"
+                    )
+                }
+
+                if (this.type !== storedField.getType()) {
+                    throw new SchemaError(
+                        `The references option for field "${this.field}" must reference a field with the same type; this field is type "${this.type}" and the referenced field is type "${storedField.getType()}"`,
+                        "D040"
+                    )
+                }
+
+                this.references = { ...referenceOption };
+            }
+
             if (hasOption("default")) {
                 let defaultValue = definition.default;
 
@@ -550,7 +683,7 @@ export class Field {
                 this.default = this.copyValue(defaultValue);
             }
 
-            const allowedOptions = ["type", "required", "min", "max", "minlength", "maxlength", "minItems", "maxItems", "enum", "default", "trim", "unique", "nullable", "precision", "scale", "lowercase", "uppercase"];
+            const allowedOptions = ["type", "required", "min", "max", "minlength", "maxlength", "minItems", "maxItems", "enum", "default", "trim", "unique", "nullable", "precision", "scale", "lowercase", "uppercase", "primaryKey", "autoIncrement", "references", "index"];
             const unknownOption = Object.keys(definition).find(key => !allowedOptions.includes(key));
 
             if (unknownOption) {
@@ -584,6 +717,18 @@ export class Field {
 
     public getUppercase(): boolean {
         return this.uppercase;
+    }
+
+    public getPrimaryKey(): boolean {
+        return this.primaryKey;
+    }
+
+    public getAutoIncrement(): boolean {
+        return this.autoIncrement;
+    }
+
+    public getIndex(): boolean {
+        return this.index;
     }
 
     public getMin(): number | undefined {
@@ -628,6 +773,12 @@ export class Field {
 
     public getType(): DataType {
         return this.type;
+    }
+
+    public getReferences(): { model?: Model, field?: string } {
+        return {
+            ...this.references
+        };
     }
 
     public getDefault(): unknown {

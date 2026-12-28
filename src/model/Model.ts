@@ -1,5 +1,6 @@
 import { Driver } from "../drivers";
 import { Schema } from "../schema";
+import { Document } from "./Document";
 import type { Query } from "../types";
 import type { Model as MLD } from "../interfaces";
 import { DriverError, ModelError, SchemaError } from "../exceptions";
@@ -55,5 +56,9 @@ export class Model implements MLD {
         }
 
         await this.driver.query(query)
+    }
+
+    public async find(): Promise<Document | Document[] | null> {
+        return null;
     }
 }
