@@ -5,6 +5,7 @@ import { PostgreSQLDriver } from "./PostgreSQLDriver";
 import { SchemaError } from "../../exceptions";
 import { addOptions } from "../../utils";
 import { getPostgresType } from "./Types";
+import { Document } from "../../model";
 
 export class PostgreSQLQuery extends BaseQuery {
     private connection: Pool;
@@ -16,15 +17,18 @@ export class PostgreSQLQuery extends BaseQuery {
         this.connection = driver.getPool();
     }
 
-    public async run(): Promise<void> {
+    public async run(): Promise<Document | null | void> {
         switch (this.operation) {
             case "createModel":
                 await this.handleCreateModel();
                 break;
+
+            case "create":
+                return await this.handleCreate();
         }
     }
 
-    private async handleCreateModel() {
+    private async handleCreateModel(): Promise<void> {
         if (await this.tableExists()) {
             throw new SchemaError(`Table "${this.modelName}" already exists`, "D043");
         }
@@ -32,6 +36,7 @@ export class PostgreSQLQuery extends BaseQuery {
         let columns = "";
         let index = 0;
         const end = this.schema.getFields().length;
+        const compactPrimaryKeys = this.schema.getPrimaryKeys().length > 1;
 
         for (const field of this.schema.getFields()) {
             if (field._type() === "string" || field._type() === "function") {
@@ -56,14 +61,22 @@ export class PostgreSQLQuery extends BaseQuery {
                 }
 
                 columns += `"${addedField}" ${addedType} `;
-                columns = addOptions(field, columns);
+                columns = addOptions(field, columns, compactPrimaryKeys);
 
                 columns = columns.trim();
                 columns += ++index !== end ? ", " : "";
-
             }
         }
 
+        if (compactPrimaryKeys) {
+            columns += ", primary key ("
+            let i = 0;
+            for (const field of this.schema.getPrimaryKeys()) {
+                columns += field.getField().replace(/"/g, '""');
+                columns += i ++ === this.schema.getPrimaryKeys().length - 1 ? "" : ", "
+            }
+            columns += ")"
+        }
 
         let createTableSQL = `create table if not exists "${this.modelName.replace(/"/g, '""')}" (${columns})`;
 
@@ -76,8 +89,11 @@ export class PostgreSQLQuery extends BaseQuery {
                 createTableSQL += `\ncreate index idx_${this.modelName.toLowerCase()}_${field.getField()} on "${this.modelName}"(${field.getField()});`
             }
         });
-
         await this.connection.query(createTableSQL);
+    }
+
+    private async handleCreate(): Promise<Document | null | void> {
+
     }
 
 

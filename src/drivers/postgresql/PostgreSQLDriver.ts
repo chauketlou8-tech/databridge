@@ -3,6 +3,7 @@ import { Config, Query } from "../../types";
 import { Pool } from "pg"
 import { ConnectionError, DriverError, ProviderError } from "../../exceptions";
 import { PostgreSQLQuery } from "./PostgreSQLQuery";
+import { Document } from "../../model";
 
 export class PostgreSQLDriver extends Driver {
     private pool: Pool | undefined;
@@ -69,7 +70,7 @@ export class PostgreSQLDriver extends Driver {
         return this.connected;
     }
 
-    public async query(query: Query): Promise<void> {
+    public async query(query: Query): Promise<Document | null | void> {
         if (!this.connected) {
             throw new ConnectionError("PostgreSQL is not connected", "D015");
         }

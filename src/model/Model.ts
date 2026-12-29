@@ -58,6 +58,19 @@ export class Model implements MLD {
         await this.driver.query(query)
     }
 
+    public async create(data: Record<string, unknown>, options?: {
+        returning?: boolean | string[];
+    }): Promise<Document | null | void> {
+        const query: Query = {
+            operation: "create",
+            model: this,
+            data,
+            options
+        }
+
+        return await this.driver.query(query);
+    }
+
     public async find(): Promise<Document | Document[] | null> {
         return null;
     }

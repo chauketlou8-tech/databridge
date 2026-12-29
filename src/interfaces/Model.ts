@@ -6,5 +6,8 @@ export interface Model {
     getName(): string;
     getSchema(): Schema;
     getDriver(): Driver;
+    create(data: Record<string, unknown>, options?: {
+        returning?: boolean | string[];
+    }): Promise<Document | null | void>;
     find(): Promise<Document | Document[] | null>;
 }

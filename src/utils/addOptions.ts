@@ -1,8 +1,10 @@
 import { Field } from "../schema";
 
-export function addOptions(field: Field, columns: string): string {
+export function addOptions(field: Field, columns: string, compactPrimaryKeys: boolean): string {
     if (field.getPrimaryKey()) {
-        columns += "primary key "
+         if (!compactPrimaryKeys) {
+             columns += "primary key "
+         }
     }
 
     if (field.getAutoIncrement()) {

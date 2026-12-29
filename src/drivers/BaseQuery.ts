@@ -1,6 +1,6 @@
 import type { Query as QueryInterface } from "../interfaces";
 import type { Query } from "../types";
-import { Model } from "../model";
+import {Document, Model} from "../model";
 import { QueryError, ModelError } from "../exceptions";
 import { Driver } from "./Driver";
 import { Schema } from "../schema";
@@ -40,6 +40,6 @@ export abstract class BaseQuery implements QueryInterface {
         }
     }
 
-    protected abstract run(): Promise<void>;
+    protected abstract run(): Promise<Document | null | void>;
     protected abstract tableExists(): Promise<boolean>;
 }
